@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng Kanban (Admin Filter)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; min-height: 100vh; box-sizing: border-box; }
+        .auth-container { text-align: center; margin: 15vh auto 0; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); max-width: 350px; }
+        .login-form .form-group { margin-bottom: 15px; text-align: left; }
+        .login-form label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; }
+        .login-form select, .login-form input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .login-form button { width: 100%; padding: 12px; background-color: #007bff; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; transition: background-color 0.3s; }
+        .login-form button:hover { background-color: #0056b3; }
+        
+        /* Device Mode Selector Styles */
+        .login-form .form-group #device-mode-selector { display: flex; border: 1px solid #ccc; border-radius: 4px; overflow: hidden; margin-top: 5px; }
+        .login-form .form-group .device-option { flex: 1; padding: 10px; text-align: center; cursor: pointer; background-color: #f9f9f9; transition: background-color 0.3s; user-select: none; }
+        .login-form .form-group .device-option:first-child { border-right: 1px solid #ccc; }
+        .login-form .form-group .device-option.active { background-color: #007bff; color: white; font-weight: bold; }
+
+        #login-error { color: #e74c3c; margin-top: 15px; min-height: 1.2em; font-weight: bold; }
+        .app-container { display: none; flex-direction: column; align-items: center; }
+        .header { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 1200px; margin-bottom: 10px; background: white; padding: 10px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .user-info { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+        .user-info span.admin-badge { background-color: #e74c3c; color: white; padding: 3px 8px; border-radius: 12px; font-size: 0.8em; font-weight: bold; }
+        #open-dashboard-btn { background-color: #28a745; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: background-color 0.3s; margin-left: 15px; }
+        #open-dashboard-btn:hover { background-color: #218838; }
+        
+        .filters-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            width: 100%;
+            max-width: 1200px;
+            margin-bottom: 20px;
+            background-color: #fff;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .filters-container label { font-weight: 500; color: #555; cursor: pointer; }
+        .filters-container select, .filters-container input[type="date"] { padding: 6px; border-radius: 4px; border: 1px solid #ccc; background-color: #fff; font-size: 0.9em; }
+        
+        #admin-user-filter { display: flex; align-items: center; gap: 8px; }
+        
+        #clear-date-filter-btn {
+            background: #e0e0e0; border: 1px solid #ccc; color: #555;
+            border-radius: 50%; width: 24px; height: 24px;
+            line-height: 22px; text-align: center; padding: 0;
+            cursor: pointer; font-weight: bold;
+        }
+        #clear-date-filter-btn:hover { background: #d0d0d0; }
+
+        #priority-filter-container { display: flex; align-items: center; gap: 8px; }
+        #priority-filter-container label { font-weight: 500; color: #555; }
+        .priority-filter-option {
+            padding: 4px 8px;
+            border-radius: 12px;
+            cursor: pointer;
+            border: 1px solid #ccc;
+            font-size: 0.9em;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: background-color 0.2s, border-color 0.2s;
+            user-select: none;
+        }
+        .priority-filter-option:hover { background-color: #f0f0f0; }
+        .priority-filter-option.active {
+            border-color: #007bff;
+            background-color: #e7f3ff;
+            font-weight: bold;
+        }
+        .priority-filter-option .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .dot.red { background-color: #e53935; }
+        .dot.yellow { background-color: #fdd835; }
+        .dot.blue { background-color: #1e88e5; }
+
+        .logout-btn { background: #db4437; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: background-color 0.3s; }
+        .logout-btn:hover { background: #c23321; }
+        #kanban-board { display: flex; gap: 16px; width: 100%; max-width: 1200px; align-items: flex-start; }
+        .kanban-column { flex: 1; min-width: 280px; border-radius: 8px; padding: 15px; display: flex; flex-direction: column; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        
+        #todo-column { background-color: #e3f2fd; }
+        #inprogress-column { background-color: #fff8e1; }
+        #done-column { background-color: #e8f5e9; }
+        
+        .kanban-column h2 {
+            font-size: 1.2em;
+            text-align: center;
+            color: white;
+            margin: -15px -15px 15px -15px;
+            padding: 12px 15px;
+            border-radius: 8px 8px 0 0;
+        }
+
+        #todo-column h2 { background-color: #1e88e5; }
+        #inprogress-column h2 { background-color: #ffb300; }
+        #done-column h2 { background-color: #43a047; }
+
+        .tasks-container { flex-grow: 1; min-height: 150px; padding: 5px; border-radius: 4px; }
+        .task-card { 
+            position: relative; 
+            background-color: #ffffff; 
+            border-radius: 6px; 
+            padding: 12px; 
+            margin-bottom: 12px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+            border-left: 5px solid transparent; 
+            transition: box-shadow 0.2s, background-color 0.3s; 
+        }
+        .task-card:hover { box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+
+        .task-card::after {
+            content: ''; position: absolute; top: 12px; right: 12px; width: 12px;
+            height: 12px; border-radius: 50%; z-index: 1;
+        }
+        .task-card.priority-important::after { background-color: #e53935; }
+        .task-card.priority-normal::after { background-color: #fdd835; }
+        .task-card.priority-not-urgent::after { background-color: #1e88e5; }
+        
+        .task-card.deadline-overdue { border-left-color: #c62828 !important; background-color: #ffebee; }
+        .task-card.deadline-overdue .task-text { color: #c62828; font-weight: bold; }
+        .task-card .task-text { font-weight: 500; margin-bottom: 8px; }
+        
+        .task-content-full { font-size: 0.9em; color: #555; margin-top: 10px; padding-top: 10px; border-top: 1px solid #f0f0f0; white-space: pre-wrap; word-wrap: break-word; line-height: 1.5; }
+        
+        .task-details { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-top: 10px; }
+        .detail-item { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; position: relative; }
+        .detail-item span { font-size: 1.1em; color: #555; }
+        .detail-item select, .detail-item input { width: 100%; padding: 5px; font-size: 0.9em; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; background-color: #f9f9f9; }
+        .user-text-display { margin: 0; padding: 6px 0; font-size: 0.9em; font-weight: 500; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-grow: 1; }
+        .date-display { padding: 6px 0; font-size: 0.8em; font-weight: 500; color: #333; }
+        .date-display.editable { cursor: pointer; }
+
+        .delete-task-btn, .request-delete-btn { position: absolute; top: 8px; right: 32px; background: none; border: none; cursor: pointer; font-size: 20px; color: #aaa; z-index: 2; transition: color 0.2s, transform 0.2s; }
+        .delete-task-btn:hover { color: #e53935; }
+        .task-card:hover .delete-task-btn { display: block; }
+        .delete-task-btn { display: none; }
+        .request-delete-btn:hover { color: #e53935; transform: scale(1.1); }
+        .request-delete-btn:disabled { cursor: not-allowed; color: #bdbdbd; }
+        
+        .task-actions { position: relative; display: none;  gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #eee; }
+        .task-card.actions-visible .task-actions { display: flex; }
+
+        .move-btn, .admin-move-btn { flex: 1; padding: 8px 10px; border-radius: 4px; border: none; color: white; cursor: pointer; font-size: 0.9em; font-weight: bold; transition: opacity 0.3s; }
+        .move-btn:hover, .admin-move-btn:hover { opacity: 0.85; }
+        .move-progress { background-color: #ffca28; color: #333; }
+        .move-done { background-color: #66bb6a; }
+        .admin-move-btn { background-color: #007bff; }
+        .move-menu { position: absolute; display: none; background-color: white; border: 1px solid #ccc; border-radius: 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.15); z-index: 10; padding: 5px; bottom: 40px; left: 0; width: calc(100% - 10px); }
+        .move-option { display: block; padding: 8px 12px; cursor: pointer; text-align: left; border-radius: 3px; }
+        .move-option:hover { background-color: #f0f0f0; }
+        .add-task-btn { color: white; border: none; border-radius: 4px; padding: 10px 15px; cursor: pointer; margin-top: 10px; width: 100%; font-weight: bold; transition: background-color 0.3s; }
+        
+        #todo-column .add-task-btn { background-color: #42a5f5; }
+        #todo-column .add-task-btn:hover { background-color: #1e88e5; }
+        #inprogress-column .add-task-btn { background-color: #ffca28; color: #333; }
+        #inprogress-column .add-task-btn:hover { background-color: #ffb300; }
+        #done-column .add-task-btn { background-color: #66bb6a; }
+        #done-column .add-task-btn:hover { background-color: #43a047; }
+
+        .task-card.deletion-requested { background-color: #ffebee !important; border-left-color: #c62828 !important; }
+        .approval-actions, .deadline-approval-actions { margin-top: 10px; padding-top: 10px; text-align: center; }
+        .request-info-text, .deadline-request-info-text { font-size: 0.9em; font-weight: bold; margin: 0 0 8px 0; }
+        .approve-delete-btn, .reject-delete-btn, .approve-deadline-btn, .reject-deadline-btn { padding: 6px 12px; border: none; border-radius: 4px; color: white; cursor: pointer; font-size: 0.85em; margin: 0 5px; }
+        .request-status-text, .deadline-status-text { font-style: italic; font-size: 0.85em; margin-top: 5px; }
+        
+        .approval-actions { border-top: 1px dashed #e53935; }
+        .request-info-text, .request-status-text { color: #c62828; }
+        .approve-delete-btn { background-color: #d32f2f; }
+        .reject-delete-btn { background-color: #1976d2; }
+        
+        .deadline-approval-actions { padding: 10px; border-top: 1px dashed #ff9800; background-color: #fff3e0; border-radius: 4px; }
+        .deadline-request-info-text, .deadline-status-text { color: #e65100; }
+        .approve-deadline-btn { background-color: #43a047; }
+        .reject-deadline-btn { background-color: #d32f2f; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.6); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background-color: white; padding: 25px 30px; border-radius: 8px; width: 90%; max-width: 400px; position: relative; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .modal-content h3 { margin-top: 0; }
+        .modal-content label { display: block; margin-top: 12px; margin-bottom: 4px; font-weight: 500; color: #444; }
+        .modal-content input, .modal-content select, .modal-content textarea, .modal-content button { width: 100%; padding: 10px; margin-top: 0; border-radius: 4px; border: 1px solid #ccc; box-sizing: border-box; }
+        .modal-content textarea { resize: vertical; min-height: 80px; }
+        .modal-content button { background-color: #007bff; color: white; font-weight: bold; border: none; cursor: pointer; margin-top: 15px; }
+        .close-modal-btn { position: absolute; top: 10px; right: 15px; font-size: 28px; font-weight: bold; cursor: pointer; color: #888; }
+        
+        .confirm-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+        .confirm-buttons button { padding: 8px 16px; border-radius: 4px; border: none; cursor: pointer; font-weight: bold; width: auto; margin-top: 0; }
+        #confirm-delete-yes-btn { background-color: #d32f2f; color: white; }
+        #confirm-status-change-yes-btn { background-color: #007bff; color: white; }
+        #confirm-delete-no-btn, #confirm-status-change-no-btn { background-color: #f0f0f0; color: #333; border: 1px solid #ccc; }
+
+        select:disabled, input:disabled { background-color: #e9ecef; opacity: 1; cursor: not-allowed; }
+        
+        /* Dashboard Styles */
+        .dashboard-content { max-width: 90vw; width: 1000px; }
+        .dashboard-filters { display: flex; gap: 15px; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid #eee; }
+        #apply-dashboard-filter { background-color: #007bff; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; }
+        #dashboard-body {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: auto auto auto;
+            gap: 20px;
+        }
+        .dashboard-chart-container, .dashboard-summary-container { background: #f9f9f9; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .dashboard-summary-container { grid-column: 1 / -1; }
+        #dashboard-overdue-list { grid-column: 1 / -1; }
+        .dashboard-chart-container h4 { margin-top: 0; text-align: center; }
+        #dashboard-summary { display: flex; gap: 20px; justify-content: space-around; text-align: center; flex-wrap: wrap; }
+        .summary-stat h5 { margin: 0 0 5px 0; color: #555; }
+        .summary-stat p { margin: 0; font-size: 1.8em; font-weight: bold; }
+        #dashboard-overdue-list ul { list-style-type: none; padding: 0; max-height: 200px; overflow-y: auto; }
+        #dashboard-overdue-list li { padding: 5px; border-bottom: 1px solid #eee; font-size: 0.9em; }
+        #dashboard-overdue-list li strong { color: #c62828; }
+
+        /* Responsive Styles for Mobile triggered by body.mobile-view class */
+        body.mobile-view {
+            padding: 10px;
+        }
+        body.mobile-view #kanban-board {
+            flex-direction: column;
+            gap: 20px;
+        }
+        body.mobile-view .kanban-column {
+            min-width: 100%;
+            width: 100%;
+        }
+        body.mobile-view .header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        body.mobile-view .header > div:last-child {
+            display: flex;
+            justify-content: flex-end;
+            width: 100%;
+        }
+        body.mobile-view .filters-container {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+        }
+        body.mobile-view .modal-content {
+            width: 95%;
+            padding: 20px;
+        }
+        body.mobile-view .dashboard-content {
+            width: 95vw;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 20px 15px;
+        }
+        body.mobile-view #dashboard-body {
+            grid-template-columns: 1fr;
+        }
+        body.mobile-view #dashboard-summary {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        body.mobile-view .summary-stat p {
+            font-size: 1.5em;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="auth-container" class="auth-container">
+        <h1>Bảng Kanban</h1>
+        <form id="login-form" class="login-form">
+            <div class="form-group"><label for="user-select-login">Chọn người dùng:</label><select id="user-select-login" required></select></div>
+            <div class="form-group"><label for="password-input">Mật khẩu:</label><input type="password" id="password-input" required></div>
+            <div class="form-group">
+                <label>Chế độ xem:</label>
+                <div id="device-mode-selector">
+                    <span class="device-option active" data-mode="ipad">iPad / Máy tính</span>
+                    <span class="device-option" data-mode="phone">Điện thoại</span>
+                </div>
+            </div>
+            <button type="submit">Đăng nhập</button>
+            <div id="login-error"></div>
+        </form>
+    </div>
+
+    <div id="app-container" class="app-container">
+        <div class="header">
+            <div id="user-info" class="user-info"></div>
+            <div>
+                <button id="open-dashboard-btn" style="display: none;">Mở Dashboard</button>
+                <button id="logout-btn" class="logout-btn">Đăng xuất</button>
+            </div>
+        </div>
+        <div id="filters-container" class="filters-container" style="display: none;">
+            <div id="admin-user-filter" style="display: none;">
+                <label for="user-filter-select">Xem của:</label>
+                <select id="user-filter-select"></select>
+            </div>
+            
+            <div id="priority-filter-container">
+                <label>Ưu tiên:</label>
+                <span class="priority-filter-option active" data-priority="all" title="Tất cả">Tất cả</span>
+                <span class="priority-filter-option" data-priority="important" title="Quan trọng">QT <span class="dot red"></span></span>
+                <span class="priority-filter-option" data-priority="normal" title="Bình thường">BT <span class="dot yellow"></span></span>
+                <span class="priority-filter-option" data-priority="not-urgent" title="Không gấp">KG <span class="dot blue"></span></span>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <input type="checkbox" id="overdue-filter-checkbox">
+                <label for="overdue-filter-checkbox">Quá hạn</label>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <label for="date-filter-input">Ngày:</label>
+                <input type="date" id="date-filter-input">
+                <button id="clear-date-filter-btn" title="Xóa bộ lọc ngày">&times;</button>
+            </div>
+        </div>
+        <div id="loading-message">Đang tải dữ liệu...</div>
+        <div id="kanban-board">
+            <div class="kanban-column" id="todo-column"><h2>Cần Làm</h2><div class="tasks-container"></div><button class="add-task-btn">+ Thêm công việc</button></div>
+            <div class="kanban-column" id="inprogress-column"><h2>Đang Làm</h2><div class="tasks-container"></div><button class="add-task-btn">+ Thêm công việc</button></div>
+            <div class="kanban-column" id="done-column"><h2>Đã Xong</h2><div class="tasks-container"></div><button class="add-task-btn">+ Thêm công việc</button></div>
+        </div>
+    </div>
+    
+    <!-- Modals -->
+    <div id="task-modal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal-btn">&times;</span>
+            <h3>Thêm công việc mới</h3>
+            <label for="task-title-input">Tiêu đề:</label>
+            <input type="text" id="task-title-input" placeholder="Nhập tiêu đề công việc...">
+            <label for="task-content-input">Nội dung:</label>
+            <textarea id="task-content-input" placeholder="Nhập nội dung chi tiết..."></textarea>
+            <label for="task-priority-select">Mức độ ưu tiên:</label>
+            <select id="task-priority-select">
+                <option value="important">Quan trọng</option>
+                <option value="normal" selected>Bình thường</option>
+                <option value="not-urgent">Không gấp</option>
+            </select>
+            <label for="user-select-modal">Giao cho:</label>
+            <select id="user-select-modal"></select>
+            <label for="datetime-picker-modal">Deadline:</label>
+            <input type="date" id="datetime-picker-modal">
+            <button id="confirm-add-task-btn">Thêm</button>
+        </div>
+    </div>
+
+    <div id="update-task-modal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal-btn">&times;</span>
+            <h3>Cập nhật công việc</h3>
+            <label for="task-update-content-input">Nội dung cập nhật:</label>
+            <textarea id="task-update-content-input" placeholder="Nhập nội dung cập nhật..."></textarea>
+            <button id="confirm-update-task-btn">Cập nhật</button>
+        </div>
+    </div>
+
+    <div id="confirm-delete-modal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 350px;"><h3 style="margin-top:0;">Xác nhận xóa</h3><p>Bạn có chắc chắn muốn xóa vĩnh viễn công việc này không?</p><div class="confirm-buttons"><button id="confirm-delete-no-btn">Không</button><button id="confirm-delete-yes-btn">Có, Xóa</button></div></div>
+    </div>
+
+    <div id="confirm-status-change-modal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 350px;"><h3 style="margin-top:0;">Xác nhận</h3><p id="confirm-status-change-message">Bạn có chắc chắn muốn chuyển trạng thái công việc này không?</p><div class="confirm-buttons"><button id="confirm-status-change-no-btn">Không</button><button id="confirm-status-change-yes-btn">Có</button></div></div>
+    </div>
+
+    <div id="overdue-alert-modal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 400px; text-align: center;"><span class="close-modal-btn" id="close-overdue-alert-btn">&times;</span><h3 style="margin-top:0; color: #d32f2f;">⚠️ Cảnh báo Quá hạn</h3><p id="overdue-alert-message" style="font-size: 1.1em; margin: 20px 0;"></p><button id="confirm-overdue-alert-btn" style="width: auto; padding: 10px 20px;">Đã hiểu</button></div>
+    </div>
+    
+    <div id="dashboard-modal" class="modal-overlay">
+        <div class="modal-content dashboard-content">
+            <span class="close-modal-btn">&times;</span>
+            <h3>Tổng quan công việc</h3>
+            <div class="dashboard-filters">
+                <label for="dashboard-start-date">Từ ngày:</label>
+                <input type="date" id="dashboard-start-date">
+                <label for="dashboard-end-date">Đến ngày:</label>
+                <input type="date" id="dashboard-end-date">
+                <button id="apply-dashboard-filter">Xem</button>
+            </div>
+            <div id="dashboard-body">
+                <div class="dashboard-summary-container">
+                    <h4>Tóm tắt</h4>
+                    <div id="dashboard-summary">
+                        <div class="summary-stat"><h5>Tổng số CV</h5><p id="stat-total-tasks">0</p></div>
+                        <div class="summary-stat"><h5>Quan trọng</h5><p id="stat-important-tasks" style="color: #e53935;">0</p></div>
+                        <div class="summary-stat"><h5>Bình thường</h5><p id="stat-normal-tasks" style="color: #fdd835;">0</p></div>
+                        <div class="summary-stat"><h5>Không gấp</h5><p id="stat-not-urgent-tasks" style="color: #1e88e5;">0</p></div>
+                        <div class="summary-stat"><h5>Quá hạn</h5><p id="stat-overdue-tasks" style="color: #c62828;">0</p></div>
+                    </div>
+                </div>
+                <div class="dashboard-chart-container">
+                    <h4>Phân bổ theo trạng thái</h4>
+                    <canvas id="status-chart"></canvas>
+                </div>
+                <div class="dashboard-chart-container">
+                    <h4>Phân bổ theo User</h4>
+                    <canvas id="user-chart"></canvas>
+                </div>
+                <div class="dashboard-chart-container" id="dashboard-overdue-list">
+                    <h4>Danh sách công việc quá hạn</h4>
+                    <ul></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, collection, query, where, onSnapshot, doc, addDoc, updateDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        const firebaseConfig = { 
+            apiKey: "AIzaSyCNCgl3vic71BFVRvzxyTLrtMnn9X3V2Ig", 
+            authDomain: "kanban-ctg.firebaseapp.com", 
+            projectId: "kanban-ctg", 
+            storageBucket: "kanban-ctg.appspot.com", 
+            messagingSenderId: "262674260361", 
+            appId: "1:262674260361:web:3b5c2165805e2b1e9c4158" 
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const definedUsers = [ 
+            { username: 'luan.pt', email: 'luan.pt@mycompany.com', isAdmin: true }, 
+            { username: 'tuan.dinhquoc', email: 'tuan.dinhquoc@mycompany.com', isAdmin: true },
+            { username: 'tramttb1', email: 'tramttb1@mycompany.com' }, 
+            { username: 'thaontp37', email: 'thaontp37@mycompany.com' }, 
+            { username: 'hoangnt4', email: 'hoangnt4@mycompany.com' }, 
+            { username: 'trangttt7', email: 'trangttt7@mycompany.com' }, 
+            { username: 'loanntt10', email: 'loanntt10@mycompany.com' }, 
+            { username: 'longtq', email: 'longtq@mycompany.com' }, 
+            { username: 'diemnt3', email: 'diemnt3@mycompany.com' },
+            { username: 'RM', email: 'rm@mycompany.com' },
+            { username: 'GDV', email: 'gdv@mycompany.com' }
+        ];
+        const columns = { "todo-column": "Cần Làm", "inprogress-column": "Đang Làm", "done-column": "Đã Xong" };
+
+        const authContainer = document.getElementById('auth-container');
+        const appContainer = document.getElementById('app-container');
+        const loginForm = document.getElementById('login-form');
+        const userSelectLogin = document.getElementById('user-select-login');
+        const passwordInput = document.getElementById('password-input');
+        const loginError = document.getElementById('login-error');
+        const logoutBtn = document.getElementById('logout-btn');
+        const userInfoDiv = document.getElementById('user-info');
+        const loadingMessage = document.getElementById('loading-message');
+        const board = document.getElementById('kanban-board');
+        const modal = document.getElementById('task-modal');
+        const closeModalBtn = modal.querySelector('.close-modal-btn');
+        const confirmAddTaskBtn = document.getElementById('confirm-add-task-btn');
+        const taskTitleInput = document.getElementById('task-title-input');
+        const taskContentInput = document.getElementById('task-content-input');
+        const userSelectModal = document.getElementById('user-select-modal');
+        const taskPrioritySelect = document.getElementById('task-priority-select');
+        const datetimePickerModal = document.getElementById('datetime-picker-modal');
+        const filtersContainer = document.getElementById('filters-container');
+        const adminUserFilter = document.getElementById('admin-user-filter');
+        const userFilterSelect = document.getElementById('user-filter-select');
+        const overdueFilterCheckbox = document.getElementById('overdue-filter-checkbox');
+        const dateFilterInput = document.getElementById('date-filter-input');
+        const clearDateFilterBtn = document.getElementById('clear-date-filter-btn');
+        const confirmDeleteModal = document.getElementById('confirm-delete-modal');
+        const confirmDeleteYesBtn = document.getElementById('confirm-delete-yes-btn');
+        const confirmDeleteNoBtn = document.getElementById('confirm-delete-no-btn');
+        const confirmStatusChangeModal = document.getElementById('confirm-status-change-modal');
+        const confirmStatusChangeMessage = document.getElementById('confirm-status-change-message');
+        const confirmStatusChangeYesBtn = document.getElementById('confirm-status-change-yes-btn');
+        const confirmStatusChangeNoBtn = document.getElementById('confirm-status-change-no-btn');
+        const overdueAlertModal = document.getElementById('overdue-alert-modal');
+        const overdueAlertMessage = document.getElementById('overdue-alert-message');
+        const closeOverdueAlertBtn = document.getElementById('close-overdue-alert-btn');
+        const confirmOverdueAlertBtn = document.getElementById('confirm-overdue-alert-btn');
+        const updateTaskModal = document.getElementById('update-task-modal');
+        const closeUpdateModalBtn = updateTaskModal.querySelector('.close-modal-btn');
+        const confirmUpdateTaskBtn = document.getElementById('confirm-update-task-btn');
+        const taskUpdateContentInput = document.getElementById('task-update-content-input');
+        
+        // Dashboard elements
+        const openDashboardBtn = document.getElementById('open-dashboard-btn');
+        const dashboardModal = document.getElementById('dashboard-modal');
+        const closeDashboardModalBtn = dashboardModal.querySelector('.close-modal-btn');
+        const applyDashboardFilterBtn = document.getElementById('apply-dashboard-filter');
+        const dashboardStartDateInput = document.getElementById('dashboard-start-date');
+        const dashboardEndDateInput = document.getElementById('dashboard-end-date');
+
+
+        let currentUserInfo = null;
+        let unsubscribe;
+        let currentColumnTasksContainer = null;
+        let taskIdToDelete = null;
+        let taskIdToUpdate = null;
+        let taskIdToChangeStatus = null;
+        let newStatusForTask = null;
+        let selectedPriority = 'all';
+        let allTasksCache = []; // Cache for dashboard
+        let selectedDeviceMode = 'ipad'; // Default mode
+        
+        function formatDateToDDMMYYYY(isoDateString) {
+            if (!isoDateString || typeof isoDateString !== 'string' || !isoDateString.includes('-')) { return '[Chưa có ngày]'; }
+            const parts = isoDateString.split('-');
+            if (parts.length !== 3) { return isoDateString; }
+            const [year, month, day] = parts;
+            return `${day}/${month}/${year}`;
+        }
+
+        function createTaskCard(id, data) {
+            const taskCard = document.createElement('div');
+            taskCard.className = 'task-card';
+            taskCard.dataset.id = id;
+            taskCard.dataset.priority = data.priority || 'normal';
+            taskCard.style.cursor = 'pointer';
+            taskCard.addEventListener('click', (e) => {
+                if (e.target.closest('button, select, input, .move-menu, .approval-actions, .deadline-approval-actions, a')) { return; }
+                const fullContent = taskCard.querySelector('.task-content-full');
+                if (fullContent) {
+                    const isVisible = fullContent.style.display === 'block';
+                    fullContent.style.display = isVisible ? 'none' : 'block';
+                }
+                if (currentUserInfo && currentUserInfo.isAdmin) {
+                    document.querySelectorAll('.task-card.actions-visible').forEach(c => c !== taskCard && c.classList.remove('actions-visible'));
+                    taskCard.classList.toggle('actions-visible');
+                }
+            });
+
+            if (currentUserInfo && currentUserInfo.isAdmin) {
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete-task-btn';
+                deleteBtn.innerHTML = '&times;';
+                deleteBtn.title = 'Xóa công việc ngay';
+                deleteBtn.onclick = (e) => { e.stopPropagation(); taskIdToDelete = id; confirmDeleteModal.style.display = 'flex'; };
+                taskCard.appendChild(deleteBtn);
+            } else {
+                if (data.user === currentUserInfo.username) {
+                    const requestDeleteBtn = document.createElement('button');
+                    requestDeleteBtn.className = 'request-delete-btn';
+                    requestDeleteBtn.innerHTML = '🗑️';
+                    if (data.deletionRequested) {
+                        requestDeleteBtn.disabled = true;
+                        requestDeleteBtn.title = 'Đã gửi yêu cầu xóa';
+                    } else {
+                        requestDeleteBtn.title = 'Yêu cầu xóa công việc';
+                        requestDeleteBtn.onclick = (e) => { e.stopPropagation(); updateTaskInFirestore(id, { deletionRequested: true }); };
+                    }
+                    taskCard.appendChild(requestDeleteBtn);
+                }
+            }
+
+            const taskText = document.createElement('div');
+            taskText.className = 'task-text';
+            taskText.textContent = data.title || data.text;
+            taskCard.appendChild(taskText);
+            const taskContentFull = document.createElement('div');
+            taskContentFull.className = 'task-content-full';
+            taskContentFull.textContent = data.content;
+            taskContentFull.style.display = 'none';
+            taskCard.appendChild(taskContentFull);
+            const detailsContainer = document.createElement('div');
+            detailsContainer.className = 'task-details';
+            const userAssignment = document.createElement('div');
+            userAssignment.className = 'detail-item';
+            userAssignment.innerHTML = `<span>👤</span>`;
+            const timeContainer = document.createElement('div');
+            timeContainer.className = 'detail-item';
+            timeContainer.innerHTML = `<span>📅</span>`;
+            const dateDisplay = document.createElement('span');
+            dateDisplay.className = 'date-display';
+            dateDisplay.textContent = formatDateToDDMMYYYY(data.time);
+            const timePicker = document.createElement('input');
+            timePicker.type = 'date';
+            timePicker.className = 'task-datetime-picker';
+            timePicker.style.display = 'none';
+            timePicker.value = data.time || '';
+            timePicker.dataset.originalTime = data.time || '';
+            timeContainer.appendChild(dateDisplay);
+            timeContainer.appendChild(timePicker);
+            detailsContainer.appendChild(userAssignment);
+            detailsContainer.appendChild(timeContainer);
+            taskCard.appendChild(detailsContainer);
+            const actionsContainer = document.createElement('div');
+            actionsContainer.className = 'task-actions';
+            const canEditDeadline = (currentUserInfo && currentUserInfo.isAdmin) || (!currentUserInfo.isAdmin && !data.deadlineChangeRequested);
+            if (canEditDeadline) {
+                dateDisplay.classList.add('editable');
+                dateDisplay.title = 'Nhấp để sửa ngày';
+                dateDisplay.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    dateDisplay.style.display = 'none';
+                    timePicker.style.display = 'block';
+                    timePicker.focus();
+                });
+                timePicker.addEventListener('blur', () => { timePicker.style.display = 'none'; dateDisplay.style.display = 'block'; });
+            }
+            if (currentUserInfo && !currentUserInfo.isAdmin) {
+                const userText = document.createElement('p');
+                userText.className = 'user-text-display';
+                userText.textContent = data.user;
+                userAssignment.appendChild(userText);
+                actionsContainer.style.display = 'flex';
+                
+                if (data.user !== 'RM' && data.user !== 'GDV') {
+                    if (data.status === 'todo-column') {
+                        const moveToProgressBtn = document.createElement('button'); 
+                        moveToProgressBtn.textContent = 'Bắt đầu làm →'; 
+                        moveToProgressBtn.className = 'move-btn move-progress'; 
+                        moveToProgressBtn.onclick = (e) => { e.stopPropagation(); taskIdToChangeStatus = id; newStatusForTask = 'inprogress-column'; confirmStatusChangeMessage.textContent = `Bạn có chắc chắn muốn chuyển công việc sang trạng thái "Đang Làm"?`; confirmStatusChangeModal.style.display = 'flex'; };
+                        actionsContainer.appendChild(moveToProgressBtn);
+                    } else if (data.status === 'inprogress-column') {
+                        const moveToDoneBtn = document.createElement('button'); 
+                        moveToDoneBtn.textContent = 'Hoàn thành ✔'; 
+                        moveToDoneBtn.className = 'move-btn move-done'; 
+                        moveToDoneBtn.onclick = (e) => { e.stopPropagation(); taskIdToChangeStatus = id; newStatusForTask = 'done-column'; confirmStatusChangeMessage.textContent = `Bạn có chắc chắn đã "Hoàn thành" công việc này?`; confirmStatusChangeModal.style.display = 'flex'; };
+                        actionsContainer.appendChild(moveToDoneBtn);
+                    }
+                }
+
+                if (data.deadlineChangeRequested) {
+                    const statusText = document.createElement('div');
+                    statusText.className = 'deadline-status-text';
+                    statusText.textContent = 'Chờ duyệt...';
+                    timeContainer.appendChild(statusText);
+                } 
+                if (data.user === 'RM' || data.user === 'GDV') {
+                    const updateTaskBtn = document.createElement('button');
+                    updateTaskBtn.textContent = 'Cập nhật';
+                    updateTaskBtn.className = 'move-btn';
+                    updateTaskBtn.style.backgroundColor = '#17a2b8';
+                    updateTaskBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        taskIdToUpdate = id;
+                        taskUpdateContentInput.value = '';
+                        updateTaskModal.style.display = 'flex';
+                    };
+                    actionsContainer.appendChild(updateTaskBtn);
+                }
+            } else if (currentUserInfo && currentUserInfo.isAdmin) {
+                const userSelect = document.createElement('select');
+                userSelect.className = 'user-select';
+                populateUserOptions(userSelect);
+                userSelect.value = data.user;
+                userAssignment.appendChild(userSelect);
+                const adminMoveBtn = document.createElement('button');
+                adminMoveBtn.textContent = 'Chuyển trạng thái';
+                adminMoveBtn.className = 'admin-move-btn';
+                const moveMenu = document.createElement('div');
+                moveMenu.className = 'move-menu';
+                Object.keys(columns).forEach(columnId => {
+                    if (columnId !== data.status) {
+                        const option = document.createElement('div');
+                        option.className = 'move-option';
+                        option.textContent = `Tới "${columns[columnId]}"`;
+                        option.dataset.targetColumn = columnId;
+                        option.onclick = (e) => { e.stopPropagation(); updateTaskInFirestore(id, { status: e.target.dataset.targetColumn }); };
+                        moveMenu.appendChild(option);
+                    }
+                });
+                adminMoveBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    document.querySelectorAll('.move-menu').forEach(menu => menu !== moveMenu && (menu.style.display = 'none'));
+                    moveMenu.style.display = moveMenu.style.display === 'block' ? 'none' : 'block';
+                };
+                actionsContainer.appendChild(adminMoveBtn);
+                actionsContainer.appendChild(moveMenu);
+            }
+            if (actionsContainer.hasChildNodes()) { taskCard.appendChild(actionsContainer); }
+            if (data.deletionRequested) {
+                taskCard.classList.add('deletion-requested');
+                if (currentUserInfo && currentUserInfo.isAdmin) {
+                    const approvalActions = document.createElement('div');
+                    approvalActions.className = 'approval-actions';
+                    const requestInfo = document.createElement('p');
+                    requestInfo.className = 'request-info-text';
+                    requestInfo.textContent = `User "${data.user}" yêu cầu xóa.`;
+                    const approveBtn = document.createElement('button');
+                    approveBtn.className = 'approve-delete-btn';
+                    approveBtn.textContent = 'Duyệt Xóa';
+                    approveBtn.onclick = (e) => { e.stopPropagation(); deleteTaskFromFirestore(id); };
+                    const rejectBtn = document.createElement('button');
+                    rejectBtn.className = 'reject-delete-btn';
+                    rejectBtn.textContent = 'Từ Chối';
+                    rejectBtn.onclick = (e) => { e.stopPropagation(); updateTaskInFirestore(id, { deletionRequested: false }); };
+                    approvalActions.appendChild(requestInfo);
+                    approvalActions.appendChild(approveBtn);
+                    approvalActions.appendChild(rejectBtn);
+                    taskCard.appendChild(approvalActions);
+                } else {
+                    const statusText = document.createElement('p');
+                    statusText.className = 'request-status-text';
+                    statusText.textContent = 'Đã gửi yêu cầu xóa, chờ admin duyệt.';
+                    taskCard.appendChild(statusText);
+                }
+            }
+            if (data.deadlineChangeRequested && currentUserInfo && currentUserInfo.isAdmin) {
+                const approvalDiv = document.createElement('div');
+                approvalDiv.className = 'deadline-approval-actions';
+                approvalDiv.innerHTML = `<p class="deadline-request-info-text">Yêu cầu đổi deadline thành: <strong>${formatDateToDDMMYYYY(data.newDeadlineValue)}</strong></p>`;
+                const approveBtn = document.createElement('button');
+                approveBtn.textContent = 'Duyệt';
+                approveBtn.className = 'approve-deadline-btn';
+                approveBtn.onclick = (e) => { e.stopPropagation(); updateTaskInFirestore(id, { time: data.newDeadlineValue, deadlineChangeRequested: false, newDeadlineValue: "" }); };
+                const rejectBtn = document.createElement('button');
+                rejectBtn.textContent = 'Từ Chối';
+                rejectBtn.className = 'reject-deadline-btn';
+                rejectBtn.onclick = (e) => { e.stopPropagation(); updateTaskInFirestore(id, { deadlineChangeRequested: false, newDeadlineValue: "" }); };
+                approvalDiv.appendChild(approveBtn);
+                approvalDiv.appendChild(rejectBtn);
+                taskCard.appendChild(approvalDiv);
+            }
+            updateTaskCardDeadlineStatus(taskCard);
+            return taskCard;
+        }
+
+        function setupFilterListeners() {
+            userFilterSelect.addEventListener('change', listenForRealtimeTasks);
+            overdueFilterCheckbox.addEventListener('change', listenForRealtimeTasks);
+            dateFilterInput.addEventListener('change', listenForRealtimeTasks);
+            clearDateFilterBtn.addEventListener('click', () => { dateFilterInput.value = ''; listenForRealtimeTasks(); });
+            const priorityFilterContainer = document.getElementById('priority-filter-container');
+            priorityFilterContainer.addEventListener('click', (e) => {
+                const target = e.target.closest('.priority-filter-option');
+                if (!target) return;
+                priorityFilterContainer.querySelector('.active').classList.remove('active');
+                target.classList.add('active');
+                selectedPriority = target.dataset.priority;
+                listenForRealtimeTasks();
+            });
+        }
+
+        function setupAdminView() {
+            adminUserFilter.style.display = 'flex';
+            openDashboardBtn.style.display = 'inline-block';
+            userFilterSelect.innerHTML = '';
+            const allOption = document.createElement('option');
+            allOption.value = 'all';
+            allOption.textContent = 'Tất cả User';
+            userFilterSelect.appendChild(allOption);
+            definedUsers.forEach(user => {
+                if (!user.isAdmin) {
+                    const option = document.createElement('option');
+                    option.value = user.username;
+                    option.textContent = user.username;
+                    userFilterSelect.appendChild(option);
+                }
+            });
+        }
+
+        function resetFilters() { 
+            selectedPriority = 'all';
+            const priorityFilterContainer = document.getElementById('priority-filter-container');
+            if (priorityFilterContainer) {
+                 priorityFilterContainer.querySelector('.active')?.classList.remove('active');
+                 priorityFilterContainer.querySelector('[data-priority="all"]')?.classList.add('active');
+            }
+            userFilterSelect.value = 'all';
+            overdueFilterCheckbox.checked = false;
+            dateFilterInput.value = '';
+        }
+        
+        async function showOverdueTasksNotification() {
+            if (!currentUserInfo) return;
+            const tasksCollection = collection(db, 'tasks');
+            let q = currentUserInfo.isAdmin ? query(tasksCollection) : query(tasksCollection, where("user", "==", currentUserInfo.username));
+            try {
+                const querySnapshot = await getDocs(q);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                let overdueCount = 0;
+                querySnapshot.forEach((doc) => {
+                    const taskData = doc.data();
+                    if (taskData.status !== 'done-column' && taskData.time && new Date(taskData.time) < today) {
+                        overdueCount++;
+                    }
+                });
+                if (overdueCount > 0) {
+                    overdueAlertMessage.innerHTML = currentUserInfo.isAdmin ? `Hiện có <strong>${overdueCount}</strong> công việc đã quá hạn trên toàn hệ thống.` : `Bạn có <strong>${overdueCount}</strong> công việc đã quá hạn. Vui lòng kiểm tra.`;
+                    overdueAlertModal.style.display = 'flex';
+                }
+            } catch (error) { console.error("Lỗi khi kiểm tra công việc quá hạn: ", error); }
+        }
+
+        onAuthStateChanged(auth, user => {
+            if (user) {
+                currentUserInfo = definedUsers.find(u => u.email === user.email);
+                if (!currentUserInfo) { signOut(auth); return; }
+                
+                // Apply view mode based on selection
+                if (selectedDeviceMode === 'phone') {
+                    document.body.classList.add('mobile-view');
+                } else {
+                    document.body.classList.remove('mobile-view');
+                }
+
+                authContainer.style.display = 'none';
+                appContainer.style.display = 'flex';
+                filtersContainer.style.display = 'flex';
+                let adminBadge = currentUserInfo.isAdmin ? '<span class="admin-badge">Admin</span>' : '';
+                userInfoDiv.innerHTML = `<span>Chào, <strong>${currentUserInfo.username}</strong> ${adminBadge}</span>`;
+                if (currentUserInfo.isAdmin) { setupAdminView(); } else { adminUserFilter.style.display = 'none'; openDashboardBtn.style.display = 'none'; }
+                listenForRealtimeTasks();
+                showOverdueTasksNotification();
+            } else {
+                currentUserInfo = null;
+                document.body.classList.remove('mobile-view'); // Reset view on logout
+                authContainer.style.display = 'block';
+                appContainer.style.display = 'none';
+                userInfoDiv.innerHTML = '';
+                passwordInput.value = '';
+                loginError.textContent = '';
+                filtersContainer.style.display = 'none';
+                adminUserFilter.style.display = 'none';
+                openDashboardBtn.style.display = 'none';
+                resetFilters();
+                if (unsubscribe) unsubscribe();
+            }
+        });
+
+        function listenForRealtimeTasks() {
+            loadingMessage.style.display = 'block';
+            board.style.display = 'none';
+            const tasksCollection = collection(db, 'tasks');
+            let q;
+
+            if (currentUserInfo.isAdmin) {
+                if (userFilterSelect.value !== 'all') {
+                    q = query(tasksCollection, where("user", "==", userFilterSelect.value));
+                } else {
+                    q = query(tasksCollection);
+                }
+            } else {
+                const rmGroup = ['longtq', 'trangttt7', 'loanntt10', 'diemnt3'];
+                const gdvGroup = ['thaontp37', 'hoangnt4', 'tramttb1'];
+                
+                let usersToQuery = [currentUserInfo.username];
+
+                if (rmGroup.includes(currentUserInfo.username)) {
+                    usersToQuery.push('RM');
+                } else if (gdvGroup.includes(currentUserInfo.username)) {
+                    usersToQuery.push('GDV');
+                }
+                
+                q = query(tasksCollection, where("user", "in", usersToQuery));
+            }
+
+            if (unsubscribe) unsubscribe();
+            unsubscribe = onSnapshot(q, (querySnapshot) => {
+                loadingMessage.style.display = 'none';
+                board.style.display = 'flex';
+                allTasksCache = [];
+                querySnapshot.forEach(doc => allTasksCache.push({ id: doc.id, ...doc.data() }));
+
+                filterAndRenderKanban();
+            }, (error) => {
+                console.error("Lỗi khi lắng nghe công việc: ", error);
+                loadingMessage.textContent = "Không thể tải dữ liệu. Vui lòng thử lại.";
+            });
+        }
+        
+        function filterAndRenderKanban() {
+             const filterOverdue = overdueFilterCheckbox.checked;
+             const selectedDate = dateFilterInput.value;
+             let tasksToRender = [...allTasksCache];
+
+             if (selectedPriority !== 'all') {
+                 tasksToRender = tasksToRender.filter(task => (task.priority || 'normal') === selectedPriority);
+             }
+             if (filterOverdue) {
+                 const today = new Date(); today.setHours(0,0,0,0);
+                 tasksToRender = tasksToRender.filter(task => task.time && new Date(task.time) < today);
+             }
+             if (selectedDate) {
+                 tasksToRender = tasksToRender.filter(task => task.time === selectedDate);
+             }
+
+            const priorityOrder = { 'important': 2, 'normal': 3, 'not-urgent': 4 };
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            tasksToRender.sort((a, b) => {
+                const isOverdueA = a.time && (new Date(a.time) < today);
+                const isOverdueB = b.time && (new Date(b.time) < today);
+                const effectivePriorityA = isOverdueA ? 1 : priorityOrder[a.priority || 'normal'];
+                const effectivePriorityB = isOverdueB ? 1 : priorityOrder[b.priority || 'normal'];
+                if (effectivePriorityA !== effectivePriorityB) { return effectivePriorityA - effectivePriorityB; }
+                const timeA = a.time; const timeB = b.time;
+                if (!timeA && !timeB) return 0; if (!timeA) return 1; if (!timeB) return -1;
+                return new Date(timeA) - new Date(timeB);
+            });
+            document.querySelectorAll('.tasks-container').forEach(c => c.innerHTML = '');
+            tasksToRender.forEach(task => {
+                const taskCard = createTaskCard(task.id, task);
+                const column = document.getElementById(task.status);
+                if (column) column.querySelector('.tasks-container').appendChild(taskCard);
+            });
+            checkAllDeadlines();
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.task-actions')) { document.querySelectorAll('.move-menu').forEach(menu => menu.style.display = 'none'); }
+            if (!e.target.closest('.task-card')) { document.querySelectorAll('.task-card.actions-visible').forEach(card => card.classList.remove('actions-visible')); }
+        });
+        function openModal(tasksContainer) {
+            currentColumnTasksContainer = tasksContainer;
+            userSelectModal.disabled = currentUserInfo && !currentUserInfo.isAdmin;
+            if(userSelectModal.disabled) userSelectModal.value = currentUserInfo.username;
+            datetimePickerModal.disabled = false; datetimePickerModal.title = "";
+            modal.style.display = 'flex';
+            taskTitleInput.focus();
+        }
+        function populateUserOptions(selectElement) { selectElement.innerHTML = ''; definedUsers.forEach(user => { const option = document.createElement('option'); option.value = user.username; option.textContent = user.username; selectElement.appendChild(option); }); }
+        async function addTaskToFirestore(taskData) { try { await addDoc(collection(db, 'tasks'), { ...taskData, deletionRequested: false, deadlineChangeRequested: false, newDeadlineValue: "" }); } catch (e) { console.error("Lỗi khi thêm task: ", e); } }
+        async function updateTaskInFirestore(taskId, updatedData) { try { await updateDoc(doc(db, 'tasks', taskId), updatedData); } catch (e) { console.error("Lỗi khi cập nhật task: ", e); } }
+        async function deleteTaskFromFirestore(taskId) { try { await deleteDoc(doc(db, 'tasks', taskId)); } catch(e) { console.error("Lỗi khi xóa task: ", e); } }
+        function updateTaskCardDeadlineStatus(taskCard) {
+            const timePicker = taskCard.querySelector('.task-datetime-picker');
+            taskCard.classList.remove('deadline-overdue', 'priority-important', 'priority-normal', 'priority-not-urgent');
+            const priority = taskCard.dataset.priority || 'normal';
+            taskCard.classList.add(`priority-${priority}`);
+            if (timePicker && timePicker.value) {
+                const deadline = new Date(timePicker.value + 'T00:00:00');
+                const today = new Date(); today.setHours(0, 0, 0, 0);
+                if (!isNaN(deadline.getTime()) && deadline < today) { taskCard.classList.add('deadline-overdue'); }
+            }
+        }
+        function checkAllDeadlines() { document.querySelectorAll('.task-card').forEach(updateTaskCardDeadlineStatus); }
+        function closeModal() {
+            modal.style.display = 'none';
+            taskTitleInput.value = ''; taskContentInput.value = ''; datetimePickerModal.value = ''; taskPrioritySelect.value = 'normal';
+        }
+        function closeOverdueAlert() { overdueAlertModal.style.display = 'none'; }
+        closeOverdueAlertBtn.addEventListener('click', closeOverdueAlert);
+        confirmOverdueAlertBtn.addEventListener('click', closeOverdueAlert);
+        overdueAlertModal.addEventListener('click', (e) => { if (e.target === overdueAlertModal) closeOverdueAlert(); });
+        loginForm.addEventListener('submit', async (e) => { e.preventDefault(); const email = userSelectLogin.value; const password = passwordInput.value; loginError.textContent = 'Đang đăng nhập...'; try { await signInWithEmailAndPassword(auth, email, password); } catch (error) { loginError.textContent = 'Mật khẩu hoặc tài khoản không đúng.'; } });
+        logoutBtn.addEventListener('click', () => signOut(auth));
+        board.addEventListener('click', (e) => { if (e.target.classList.contains('add-task-btn')) { openModal(e.target.previousElementSibling); } });
+        confirmAddTaskBtn.addEventListener('click', () => { const taskTitle = taskTitleInput.value.trim(); if (taskTitle && currentColumnTasksContainer) { const newTask = { title: taskTitle, content: taskContentInput.value.trim(), user: userSelectModal.value, time: datetimePickerModal.value, status: currentColumnTasksContainer.parentElement.id, priority: taskPrioritySelect.value }; addTaskToFirestore(newTask); closeModal(); } });
+        closeModalBtn.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+        confirmDeleteYesBtn.addEventListener('click', () => { if (taskIdToDelete) { deleteTaskFromFirestore(taskIdToDelete); } confirmDeleteModal.style.display = 'none'; taskIdToDelete = null; });
+        confirmDeleteNoBtn.addEventListener('click', () => { confirmDeleteModal.style.display = 'none'; taskIdToDelete = null; });
+        confirmDeleteModal.addEventListener('click', (e) => { if (e.target === confirmDeleteModal) { confirmDeleteModal.style.display = 'none'; taskIdToDelete = null; } });
+        confirmStatusChangeYesBtn.addEventListener('click', () => { if (taskIdToChangeStatus && newStatusForTask) { updateTaskInFirestore(taskIdToChangeStatus, { status: newStatusForTask }); } confirmStatusChangeModal.style.display = 'none'; taskIdToChangeStatus = null; newStatusForTask = null; });
+        confirmStatusChangeNoBtn.addEventListener('click', () => { confirmStatusChangeModal.style.display = 'none'; taskIdToChangeStatus = null; newStatusForTask = null; });
+        confirmStatusChangeModal.addEventListener('click', (e) => { if (e.target === confirmStatusChangeModal) { confirmStatusChangeModal.style.display = 'none'; taskIdToChangeStatus = null; newStatusForTask = null; } });
+        board.addEventListener('change', (e) => { const target = e.target; const taskCard = target.closest('.task-card'); if (!taskCard || !target.classList.contains('task-datetime-picker')) return; const taskId = taskCard.dataset.id; taskCard.querySelector('.date-display').textContent = formatDateToDDMMYYYY(target.value); if (currentUserInfo.isAdmin) { updateTaskInFirestore(taskId, { time: target.value }); } else if (target.value !== target.dataset.originalTime) { updateTaskInFirestore(taskId, { deadlineChangeRequested: true, newDeadlineValue: target.value }); } });
+        board.addEventListener('change', (e) => { const target = e.target; const taskCard = target.closest('.task-card'); if (!taskCard || !target.classList.contains('user-select') || target.disabled) return; if (currentUserInfo.isAdmin) { updateTaskInFirestore(taskCard.dataset.id, { user: target.value }); } });
+        
+        function closeUpdateModal() {
+            updateTaskModal.style.display = 'none';
+            taskUpdateContentInput.value = '';
+            taskIdToUpdate = null;
+        }
+        closeUpdateModalBtn.addEventListener('click', closeUpdateModal);
+        updateTaskModal.addEventListener('click', (e) => { if (e.target === updateTaskModal) closeUpdateModal(); });
+        confirmUpdateTaskBtn.addEventListener('click', () => {
+            const updateText = taskUpdateContentInput.value.trim();
+            if (!updateText || !taskIdToUpdate) return;
+            const taskToUpdate = allTasksCache.find(task => task.id === taskIdToUpdate);
+            if (!taskToUpdate) {
+                console.error("Không tìm thấy công việc để cập nhật!");
+                closeUpdateModal();
+                return;
+            }
+            const originalContent = taskToUpdate.content || '';
+            const timestamp = new Date().toLocaleString('vi-VN');
+            const updateInfo = `\n\n--------------------\nCập nhật lúc ${timestamp} bởi ${currentUserInfo.username}:\n${updateText}`;
+            const newContent = originalContent + updateInfo;
+            updateTaskInFirestore(taskIdToUpdate, { content: newContent });
+            closeUpdateModal();
+        });
+
+
+        // Dashboard Logic
+        let statusChartInstance, userChartInstance;
+        function processDashboardData(startDate, endDate) {
+            let filteredTasks = allTasksCache;
+            if (startDate) { filteredTasks = filteredTasks.filter(t => t.time && t.time >= startDate); }
+            if (endDate) { filteredTasks = filteredTasks.filter(t => t.time && t.time <= endDate); }
+
+            const statusCounts = { 'todo-column': 0, 'inprogress-column': 0, 'done-column': 0 };
+            const priorityCounts = { 'important': 0, 'normal': 0, 'not-urgent': 0 };
+            const userCounts = {};
+            definedUsers.forEach(u => { if(!u.isAdmin) userCounts[u.username] = 0 });
+            
+            let overdueCount = 0;
+            const overdueTasks = [];
+            const today = new Date(); today.setHours(0,0,0,0);
+            
+            for (const task of filteredTasks) {
+                statusCounts[task.status]++;
+                priorityCounts[task.priority || 'normal']++;
+                if (userCounts.hasOwnProperty(task.user)) userCounts[task.user]++;
+                if (task.time && new Date(task.time) < today && task.status !== 'done-column') {
+                    overdueCount++;
+                    overdueTasks.push(task);
+                }
+            }
+            return { total: filteredTasks.length, overdueCount, statusCounts, userCounts, overdueTasks, priorityCounts };
+        }
+
+        function renderDashboard(data) {
+            document.getElementById('stat-total-tasks').textContent = data.total;
+            document.getElementById('stat-overdue-tasks').textContent = data.overdueCount;
+            document.getElementById('stat-important-tasks').textContent = data.priorityCounts.important;
+            document.getElementById('stat-normal-tasks').textContent = data.priorityCounts.normal;
+            document.getElementById('stat-not-urgent-tasks').textContent = data.priorityCounts['not-urgent'];
+
+            const overdueList = document.querySelector('#dashboard-overdue-list ul');
+            overdueList.innerHTML = '';
+            data.overdueTasks.forEach(task => {
+                const li = document.createElement('li');
+                li.innerHTML = `${task.title} - <strong>${task.user}</strong> (${formatDateToDDMMYYYY(task.time)})`;
+                overdueList.appendChild(li);
+            });
+            if (data.overdueTasks.length === 0) {
+                 overdueList.innerHTML = '<li>Không có công việc nào quá hạn.</li>';
+            }
+
+
+            const statusCtx = document.getElementById('status-chart').getContext('2d');
+            if (statusChartInstance) statusChartInstance.destroy();
+            statusChartInstance = new Chart(statusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Cần Làm', 'Đang Làm', 'Đã Xong'],
+                    datasets: [{
+                        data: [data.statusCounts['todo-column'], data.statusCounts['inprogress-column'], data.statusCounts['done-column']],
+                        backgroundColor: ['#1e88e5', '#ffb300', '#43a047']
+                    }]
+                }
+            });
+
+            const userCtx = document.getElementById('user-chart').getContext('2d');
+            if (userChartInstance) userChartInstance.destroy();
+            userChartInstance = new Chart(userCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(data.userCounts),
+                    datasets: [{
+                        label: 'Số công việc',
+                        data: Object.values(data.userCounts),
+                        backgroundColor: '#007bff'
+                    }]
+                },
+                options: { scales: { y: { beginAtZero: true } } }
+            });
+        }
+        
+        openDashboardBtn.addEventListener('click', () => {
+             dashboardModal.style.display = 'flex';
+             dashboardStartDateInput.value = '';
+             dashboardEndDateInput.value = '';
+             const data = processDashboardData(null, null);
+             renderDashboard(data);
+        });
+        closeDashboardModalBtn.addEventListener('click', () => dashboardModal.style.display = 'none');
+        dashboardModal.addEventListener('click', e => { if (e.target === dashboardModal) dashboardModal.style.display = 'none' });
+        applyDashboardFilterBtn.addEventListener('click', () => {
+             const data = processDashboardData(dashboardStartDateInput.value, dashboardEndDateInput.value);
+             renderDashboard(data);
+        });
+        
+        // Device mode selector logic
+        const deviceModeSelector = document.getElementById('device-mode-selector');
+        deviceModeSelector.addEventListener('click', (e) => {
+            if (e.target.classList.contains('device-option')) {
+                const currentActive = deviceModeSelector.querySelector('.active');
+                if(currentActive) currentActive.classList.remove('active');
+                e.target.classList.add('active');
+                selectedDeviceMode = e.target.dataset.mode;
+            }
+        });
+
+        function populateLoginDropdown() { 
+            definedUsers.forEach(user => { 
+                if (user.username !== 'RM' && user.username !== 'GDV') {
+                    const option = document.createElement('option'); 
+                    option.value = user.email; 
+                    option.textContent = user.username; 
+                    userSelectLogin.appendChild(option); 
+                }
+            }); 
+        }
+        populateLoginDropdown();
+        populateUserOptions(userSelectModal);
+        setupFilterListeners();
+        setInterval(checkAllDeadlines, 60000);
+    </script>
+</body>
+</html>
+
